@@ -20,8 +20,12 @@ return new class extends Migration
         });
 
         // Enforce the non-negative constraint at database level, not just application level.
-        // This ensures data integrity even if records are inserted via raw SQL.
-        DB::statement('ALTER TABLE produks ADD CONSTRAINT chk_stok_minimum_non_negative CHECK (stok_minimum >= 0)');
+        // MySQL/MariaDB supports named CHECK constraints; SQLite (used in tests) uses inline CHECK.
+        $driver = DB::connection()->getDriverName();
+        if ($driver === 'mysql' || $driver === 'mariadb') {
+            DB::statement('ALTER TABLE produks ADD CONSTRAINT chk_stok_minimum_non_negative CHECK (stok_minimum >= 0)');
+        }
+        // SQLite handles CHECK inline on the column definition above; no extra statement needed.
     }
 
     /**
@@ -29,11 +33,14 @@ return new class extends Migration
      */
     public function down(): void
     {
-        // Drop the CHECK constraint first (MySQL/MariaDB syntax)
+        // Drop the CHECK constraint first (MySQL/MariaDB only)
         try {
-            DB::statement('ALTER TABLE produks DROP CONSTRAINT chk_stok_minimum_non_negative');
+            $driver = DB::connection()->getDriverName();
+            if ($driver === 'mysql' || $driver === 'mariadb') {
+                DB::statement('ALTER TABLE produks DROP CONSTRAINT chk_stok_minimum_non_negative');
+            }
         } catch (\Exception $e) {
-            // Ignore if constraint doesn't exist (e.g., SQLite test environment)
+            // Ignore if constraint doesn't exist
         }
 
         Schema::table('produks', function (Blueprint $table) {
