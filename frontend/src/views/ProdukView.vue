@@ -44,6 +44,10 @@
       </div>
       <div class="stats-badge">
         Total Produk: <strong>{{ filteredProduks.length }}</strong>
+        <span
+          v-if="lowStockCount > 0"
+          class="badge-low-stock-alert"
+        >⚠️ {{ lowStockCount }} stok rendah</span>
       </div>
     </div>
 
@@ -83,7 +87,7 @@
             <th>Nama Produk</th>
             <th>Kategori</th>
             <th>Harga (Rp)</th>
-            <th>Stok</th>
+            <th>Stok / Minimum</th>
             <th>Deskripsi</th>
             <th style="width: 140px; text-align: center;">
               Aksi
@@ -110,9 +114,11 @@
             <td>
               <span
                 class="badge"
-                :class="item.stok > 5 ? 'badge-in-stock' : 'badge-low-stock'"
+                :class="isLowStock(item) ? 'badge-low-stock' : 'badge-in-stock'"
+                :title="isLowStock(item) ? 'Stok di bawah minimum!' : 'Stok aman'"
               >
-                {{ item.stok }} unit
+                {{ item.stok }} / {{ item.stok_minimum ?? 0 }}
+                <span v-if="isLowStock(item)">⚠️</span>
               </span>
             </td>
             <td class="text-desc">
@@ -211,6 +217,18 @@
             </div>
 
             <div class="form-group">
+              <label>Stok Minimum (Unit)</label>
+              <input
+                v-model.number="formData.stok_minimum"
+                type="number"
+                min="0"
+                placeholder="0"
+                class="form-control"
+              >
+              <small style="color: #6b7280; font-size: 0.8rem;">Produk akan ditandai stok rendah jika stok &le; nilai ini.</small>
+            </div>
+
+            <div class="form-group">
               <label>Harga Satuan (Rp) <span class="required">*</span></label>
               <input
                 v-model.number="formData.harga"
@@ -278,8 +296,15 @@ const formData = reactive({
   kategori: '',
   harga: 0,
   stok: 0,
+  stok_minimum: 0,
   deskripsi: '',
 })
+
+// Helper: apakah produk termasuk stok rendah?
+const isLowStock = (item) => item.stok <= (item.stok_minimum ?? 0)
+
+// Hitung jumlah produk stok rendah
+const lowStockCount = computed(() => produks.value.filter(isLowStock).length)
 
 // Format mata uang rupiah
 const formatCurrency = (val) => {
@@ -325,6 +350,7 @@ const openModal = (mode, item = null) => {
     formData.kategori = item.kategori
     formData.harga = Number(item.harga)
     formData.stok = Number(item.stok)
+    formData.stok_minimum = Number(item.stok_minimum ?? 0)
     formData.deskripsi = item.deskripsi || ''
   } else {
     selectedId.value = null
@@ -332,6 +358,7 @@ const openModal = (mode, item = null) => {
     formData.kategori = ''
     formData.harga = 0
     formData.stok = 0
+    formData.stok_minimum = 0
     formData.deskripsi = ''
   }
   showModal.value = true
@@ -516,6 +543,18 @@ onMounted(() => {
 .badge-low-stock {
   background-color: #fee2e2;
   color: #991b1b;
+}
+
+.badge-low-stock-alert {
+  display: inline-block;
+  margin-left: 10px;
+  background-color: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .action-cell {
