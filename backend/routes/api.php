@@ -1,10 +1,14 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\ProdukController;
 use App\Http\Controllers\TugasController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Healthcheck endpoint (Public - CPMK P10)
+Route::get('/health', [HealthController::class, 'check']);
 
 // Public auth routes
 Route::post('/register', [AuthController::class, 'register']);

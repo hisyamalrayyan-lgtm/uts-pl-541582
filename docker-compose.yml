@@ -1,6 +1,6 @@
 services:
   # ================================================================
-  # SERVICE 1: Basis Data (MySQL / MariaDB) — Soal 6.a & 6.b
+  # SERVICE 1: Basis Data (MySQL / MariaDB)
   # ================================================================
   db:
     image: mariadb:11.4
@@ -12,12 +12,16 @@ services:
       MYSQL_USER: ${DB_USERNAME:-uts_user}
       MYSQL_PASSWORD: ${DB_PASSWORD:-uts_password}
     volumes:
-      # Data disimpan di named volume agar persisten (Soal 6.d)
       - db_data:/var/lib/mysql
     ports:
       - "3306:3306"
     networks:
       - uts-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 10s
@@ -26,8 +30,7 @@ services:
       start_period: 15s
 
   # ================================================================
-  # SERVICE 2: Backend Laravel (FrankenPHP) — Soal 6.a, 6.b & Soal 7
-  # Menggunakan FrankenPHP Caddy menggantikan php artisan serve / PHP-FPM
+  # SERVICE 2: Backend Laravel (FrankenPHP) — P10 Logging & Healthcheck
   # ================================================================
   backend:
     build:
@@ -41,8 +44,8 @@ services:
       APP_KEY: ${APP_KEY:-base64:4D5jC3Zk9w0LgK8vY1sH7mE4rQ9uP2aO5iN7tX6wV8=}
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_URL: http://localhost:8000
+      LOG_CHANNEL: stdout
       DB_CONNECTION: mysql
-      # Terhubung ke service db via nama service Docker, bukan IP laptop (Soal 6.b)
       DB_HOST: db
       DB_PORT: 3306
       DB_DATABASE: ${DB_DATABASE:-uts_db}
@@ -58,9 +61,20 @@ services:
         condition: service_healthy
     networks:
       - uts-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # ================================================================
-  # SERVICE 3: Frontend Vue 3 + Nginx — Soal 6.a & 6.b
+  # SERVICE 3: Frontend Vue 3 + Nginx
   # ================================================================
   frontend:
     build:
@@ -71,12 +85,24 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - uts-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:80 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
 # ================================================================
-# VOLUMES: Named volume untuk persistensi data (Soal 6.d)
+# VOLUMES: Named volume untuk persistensi data
 # ================================================================
 volumes:
   db_data:
