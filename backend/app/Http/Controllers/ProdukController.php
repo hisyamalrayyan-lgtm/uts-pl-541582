@@ -54,11 +54,12 @@ class ProdukController extends Controller
 
         // 1. Validasi Input
         $validator = Validator::make($request->all(), [
-            'nama'      => 'required|string|max:255',
-            'kategori'  => 'required|string|max:100',
-            'harga'     => 'required|numeric|min:0',
-            'stok'      => 'required|integer|min:0',
-            'deskripsi' => 'nullable|string',
+            'nama'          => 'required|string|max:255',
+            'kategori'      => 'required|string|max:100',
+            'harga'         => 'required|numeric|min:0',
+            'stok'          => 'required|integer|min:0',
+            'stok_minimum'  => 'nullable|integer|min:0',
+            'deskripsi'     => 'nullable|string',
         ]);
 
         // LOG 2 (WARNING): Validasi Gagal
@@ -78,7 +79,10 @@ class ProdukController extends Controller
 
         // 2. Simpan ke Basis Data
         try {
-            $produk = Produk::create($validator->validated());
+            $produk = Produk::create(array_merge(
+                $validator->validated(),
+                ['stok_minimum' => $request->input('stok_minimum', 0)]
+            ));
 
             // LOG 1 (INFO): Berhasil Menyimpan Data
             Log::info('Produk baru berhasil disimpan ke basis data', [
@@ -131,11 +135,12 @@ class ProdukController extends Controller
         $actor = $this->resolveActor($request);
 
         $validator = Validator::make($request->all(), [
-            'nama'      => 'sometimes|required|string|max:255',
-            'kategori'  => 'sometimes|required|string|max:100',
-            'harga'     => 'sometimes|required|numeric|min:0',
-            'stok'      => 'sometimes|required|integer|min:0',
-            'deskripsi' => 'nullable|string',
+            'nama'          => 'sometimes|required|string|max:255',
+            'kategori'      => 'sometimes|required|string|max:100',
+            'harga'         => 'sometimes|required|numeric|min:0',
+            'stok'          => 'sometimes|required|integer|min:0',
+            'stok_minimum'  => 'nullable|integer|min:0',
+            'deskripsi'     => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -154,7 +159,10 @@ class ProdukController extends Controller
         }
 
         try {
-            $produk->update($validator->validated());
+            $produk->update(array_merge(
+                $validator->validated(),
+                $request->has('stok_minimum') ? ['stok_minimum' => $request->input('stok_minimum', 0)] : []
+            ));
 
             Log::info('Produk berhasil diperbarui di basis data', [
                 'actor'       => $actor,
@@ -174,6 +182,42 @@ class ProdukController extends Controller
                 'actor'      => $actor,
                 'action'     => 'update_produk',
                 'produk_id'  => $produk->id,
+                'error_type' => get_class($e),
+                'reason'     => 'Koneksi basis data gagal: ' . $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'status'  => 'error',
+                'message' => 'Gagal menghubungi basis data',
+            ], 500);
+        }
+    }
+
+    /**
+     * GET /api/produk/stok-rendah
+     * Mengembalikan produk yang stoknya <= stok_minimum.
+     */
+    public function stokRendah(Request $request)
+    {
+        try {
+            $produks = Produk::whereColumn('stok', '<=', 'stok_minimum')->get();
+
+            Log::info('Daftar produk dengan stok rendah berhasil diambil', [
+                'actor'  => $this->resolveActor($request),
+                'action' => 'stok_rendah_query',
+                'total'  => $produks->count(),
+                'reason' => 'Query stok_rendah berhasil dijalankan',
+            ]);
+
+            return response()->json([
+                'status' => 'success',
+                'data'   => $produks,
+                'total'  => $produks->count(),
+            ], 200);
+        } catch (\Throwable $e) {
+            Log::error('Gagal mengambil daftar produk stok rendah', [
+                'actor'      => $this->resolveActor($request),
+                'action'     => 'stok_rendah_query',
                 'error_type' => get_class($e),
                 'reason'     => 'Koneksi basis data gagal: ' . $e->getMessage(),
             ]);

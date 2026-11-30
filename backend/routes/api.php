@@ -20,7 +20,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
 
     // Produk CRUD (UTS Resource - Baru & Berbeda dari tugas sebelumnya)
+    // PENTING: stok-rendah harus didefinisikan SEBELUM apiResource agar tidak
+    // tertukar dengan route show({produk}) di apiResource.
+    Route::get('/produk/stok-rendah', [ProdukController::class, 'stokRendah']);
     Route::apiResource('produk', ProdukController::class);
+    Route::get('/produks/stok-rendah', [ProdukController::class, 'stokRendah']);
     Route::apiResource('produks', ProdukController::class);
 
     // Tugas CRUD (Backward compatibility)
