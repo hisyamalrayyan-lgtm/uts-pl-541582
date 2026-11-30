@@ -1,0 +1,210 @@
+openapi: "3.0.3"
+info:
+  title: UTS KEPL Produk API — Fitur Stok Minimum
+  version: "2.0.0"
+  description: |
+    Kontrak API untuk fitur pembatasan stok minimum produk.
+    Endpoint baru: GET /api/produk/stok-rendah
+    Endpoint diperbarui: POST /api/produk, PUT /api/produk/{id}
+
+servers:
+  - url: http://localhost:8000
+    description: Lokal via Docker Compose
+
+paths:
+  /api/produk:
+    post:
+      summary: Buat produk baru (dengan stok_minimum opsional)
+      tags: [Produk]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukInput'
+            example:
+              nama: "Minyak Goreng Kelapa"
+              harga: 25000
+              stok: 50
+              stok_minimum: 10
+      responses:
+        "201":
+          description: Produk berhasil dibuat
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+        "422":
+          description: Validasi gagal (mis. stok_minimum negatif)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                message: "The stok minimum field must be greater than or equal to 0."
+                errors:
+                  stok_minimum: ["The stok minimum field must be greater than or equal to 0."]
+        "401":
+          description: Tidak terautentikasi
+
+  /api/produk/{id}:
+    put:
+      summary: Perbarui produk (termasuk stok_minimum)
+      tags: [Produk]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProdukInput'
+      responses:
+        "200":
+          description: Produk berhasil diperbarui
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProdukResponse'
+        "422":
+          description: Validasi gagal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        "404":
+          description: Produk tidak ditemukan
+        "401":
+          description: Tidak terautentikasi
+
+  /api/produk/stok-rendah:
+    get:
+      summary: Daftar produk yang stoknya di bawah atau sama dengan stok_minimum
+      description: |
+        Mengembalikan semua produk di mana `stok <= stok_minimum`.
+        Produk dengan stok_minimum = 0 dan stok = 0 ikut muncul.
+        Produk dengan stok_minimum = 0 dan stok > 0 tidak muncul.
+      tags: [Produk]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Daftar produk dengan stok rendah (bisa kosong)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ProdukDetail'
+                  total:
+                    type: integer
+                    description: Jumlah produk dengan stok rendah
+                    example: 2
+              example:
+                data:
+                  - id: 3
+                    nama: "Gula Pasir"
+                    harga: 15000
+                    stok: 5
+                    stok_minimum: 10
+                    created_at: "2026-11-30T10:00:00Z"
+                    updated_at: "2026-11-30T10:00:00Z"
+                total: 1
+        "401":
+          description: Tidak terautentikasi
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    ProdukInput:
+      type: object
+      required: [nama, harga, stok]
+      properties:
+        nama:
+          type: string
+          maxLength: 255
+          example: "Minyak Goreng Kelapa"
+        deskripsi:
+          type: string
+          nullable: true
+          example: "Minyak goreng premium 1 liter"
+        harga:
+          type: number
+          format: float
+          minimum: 0
+          example: 25000
+        stok:
+          type: integer
+          minimum: 0
+          example: 50
+        stok_minimum:
+          type: integer
+          minimum: 0
+          default: 0
+          description: Ambang batas stok minimum. Jika negatif, ditolak 422.
+          example: 10
+
+    ProdukDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        nama:
+          type: string
+          example: "Minyak Goreng Kelapa"
+        deskripsi:
+          type: string
+          nullable: true
+        harga:
+          type: number
+          example: 25000
+        stok:
+          type: integer
+          example: 5
+        stok_minimum:
+          type: integer
+          example: 10
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    ProdukResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          example: "Produk berhasil disimpan"
+        data:
+          $ref: '#/components/schemas/ProdukDetail'
+
+    ValidationError:
+      type: object
+      properties:
+        message:
+          type: string
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
