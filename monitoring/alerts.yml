@@ -1,0 +1,52 @@
+groups:
+  - name: ketersediaan-layanan
+    interval: 15s
+    rules:
+      - alert: BackendTidakResponsif
+        expr: absent(up{job="laravel-backend"}) or up{job="laravel-backend"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          team: backend
+        annotations:
+          summary: "Backend Laravel tidak merespons selama > 1 menit"
+          description: >
+            Layanan '{{ $labels.job }}' pada instance '{{ $labels.instance }}'
+            telah berstatus DOWN selama lebih dari 1 menit.
+            Nilai up saat ini: {{ $value }}.
+          runbook: >
+            Langkah pertama yang harus dilakukan:
+            Jalankan 'docker compose restart backend' lalu periksa log dengan
+            'docker compose logs backend --tail=50' untuk menemukan penyebab kegagalan.
+
+      - alert: DatabaseTidakResponsif
+        expr: absent(up{job="cadvisor"}) or up{job="cadvisor"} == 0
+        for: 1m
+        labels:
+          severity: warning
+          team: infra
+        annotations:
+          summary: "cAdvisor tidak dapat dihubungi"
+          description: >
+            Layanan cAdvisor pada instance '{{ $labels.instance }}'
+            telah berstatus DOWN selama lebih dari 1 menit.
+          runbook: >
+            Langkah pertama: periksa status container dengan
+            'docker compose ps cadvisor' dan lihat log-nya dengan
+            'docker compose logs cadvisor --tail=30'.
+
+      - alert: PenggunaanMemoriTinggi
+        expr: >
+          (container_memory_usage_bytes{name=~"uts-.*"} / container_spec_memory_limit_bytes{name=~"uts-.*"}) > 0.85
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} menggunakan memori > 85%"
+          description: >
+            Container '{{ $labels.name }}' menggunakan
+            {{ printf \"%.1f\" (mul $value 100) }}% dari batas memori yang dialokasikan.
+          runbook: >
+            Langkah pertama: periksa proses dalam container dengan
+            'docker compose exec {{ $labels.name }} top' dan pertimbangkan
+            untuk meningkatkan batas memori di compose.yaml.
