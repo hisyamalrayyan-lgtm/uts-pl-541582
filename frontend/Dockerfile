@@ -26,16 +26,8 @@ FROM nginx:1.27-alpine AS runtime
 # Salin hasil build dari stage builder ke folder html Nginx
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Konfigurasi Nginx untuk Vue Router (SPA history mode)
-RUN echo 'server { \
-    listen 80; \
-    listen [::]:80; \
-    root /usr/share/nginx/html; \
-    index index.html; \
-    location / { \
-        try_files $uri $uri/ /index.html; \
-    } \
-}' > /etc/nginx/conf.d/default.conf
+# Konfigurasi Nginx untuk Vue Router (SPA history mode) + security headers
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 
